@@ -10,6 +10,8 @@ python3 scripts/load_test.py run --label failure-bg --duration 900 &   # 15 min 
 
 Record the measured values in each "Result" row and save the output and screenshots in `evidence/`.
 
+**Tests 2–4 are automated** by [`../scripts/failure_tests.py`](../scripts/failure_tests.py) (`test2`, `test3`, `test4`). Each run causes the fault, records a timestamped timeline, measures recovery, and saves `evidence/failure-<n>-result.md`. It also saves CloudWatch graphs rendered by AWS (`evidence/failure-<n>-*.png`), each with a vertical line marking when the fault started and ended.
+
 ---
 
 ## Test 1: Loss of an Availability Zone (database failover)
@@ -42,7 +44,7 @@ Record the measured values in each "Result" row and save the output and screensh
 | --- | --- |
 | **Scenario** | The marker cannot process submissions, because of a bug or because the database is unavailable to it. It is simulated in two steps: (a) stop the worker by setting its concurrency to 0 while students submit; (b) send a malformed message. |
 | **Expected impact** | (a) Submissions wait in the `marking` queue; students are unaffected because submit returns immediately; results are delayed. (b) The bad message fails 5 times, moves to the dead-letter queue and raises the DLQ alarm; other messages carry on. This takes about 15 minutes, because each of the 5 receives waits for the 180-second visibility timeout. |
-| **How to run** | (a) `aws lambda put-function-concurrency --function-name uniexam-prod-marker --reserved-concurrent-executions 0`, submit a few attempts from the app, wait 5 min, then `delete-function-concurrency`. (b) `aws sqs send-message --queue-url $(aws sqs get-queue-url --queue-name uniexam-prod-marking --query QueueUrl --output text) --message-body '{"bad":true}'` |
+| **How to run** | `python3 scripts/failure_tests.py test3`. (a) It disables the marker's SQS trigger, so the worker stops and the queued messages are left untouched. Then 50 students submit, it waits 2.5 minutes, and re-enables the trigger. (b) It sends `{"bad": true}` to the `marking` queue and waits for the message to reach the DLQ. |
 | **Measure** | `ApproximateNumberOfMessagesVisible` and `ApproximateAgeOfOldestMessage` on the queue; time from re-enabling the worker to the queue reaching 0 (**RTO for marking**); messages in the DLQ. **RPO:** count the results rows against the submissions, which should be equal (no submission lost). |
 | **Pass if** | Every queued submission is marked after recovery; the bad message is in the DLQ and its alarm fired; marking resumes within minutes. |
 | **Fix** | DLQ redrive after fixing the bug (`aws sqs start-message-move-task`); marking is idempotent, so redrive is safe. |

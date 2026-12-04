@@ -12,7 +12,6 @@ Usage (CloudShell, repo root):
       limit-on=2026-11-20T01:02:05 limit-off=2026-11-20T01:05:07
 """
 import datetime as dt
-import json
 import os
 import sys
 import time
