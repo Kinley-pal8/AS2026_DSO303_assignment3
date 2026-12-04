@@ -155,8 +155,8 @@ Not adopted:
 | Within USD 1,000 a month (yearly average)? | **Yes**: USD 353, leaving USD 647 of headroom | §2 |
 | Still within budget if exam months need a bigger database? | **Yes**: moving to db.m7g.large Multi-AZ for the 2 exam months adds USD 387 a year (USD 386/month average) | 0.468 − 0.203 USD/h × 730 h × 2 |
 | Handles the peak (10 starts/s, 100 saves/s)? | **Yes, measured**: 0 errors in about 30,300 requests per run, start p95 55–94 ms, autosave p95 42–43 ms. RDS CPU peaked at 6.4% with 13 connections. The only slow requests were 13 Lambda cold starts per run, at 1.1–1.5 s each | [`../infra/load-test.md`](../infra/load-test.md) |
-| RPO of 5 minutes? | **Yes**: autosave every 30 s, synchronous Multi-AZ replication, PITR | [`../infra/failure-tests.md`](../infra/failure-tests.md) |
-| RTO of 1 hour? | **Yes, measured**: three forced database failovers caused API outages of at most 17 s; a PITR restore or redeploy takes 20–40 minutes | Failure tests 1 and 4; [`../evidence/az-failover.log`](../evidence/az-failover.log) |
+| RPO of 5 minutes? | **Yes, measured**: no data was lost in any of the four failure tests (a database failover, Lambda throttling, the marking worker down, and an accidental deletion restored with PITR) | [`../infra/failure-tests.md`](../infra/failure-tests.md) |
+| RTO of 1 hour? | **Yes, measured**: database failover ≤ 17 s, recovery from Lambda throttling < 10 s, marking backlog cleared 40 s after the worker restarted, and a deleted attempt restored with PITR in 8.3 min | [`../infra/failure-tests.md`](../infra/failure-tests.md) |
 | Survives the loss of an AZ? | **Yes**: every tier is in two AZs | [`../architecture/README.md`](../architecture/README.md) |
 | Keeps files for 5 years? | **Yes**: lifecycle expiry at 1,825 days; Backup keeps monthly copies for 5 years | §4.5 |
 

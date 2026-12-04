@@ -91,9 +91,9 @@ The diagram source is also in [`diagram.mmd`](diagram.mmd).
 | 2 | Availability Zone (Lambda, NAT, subnets) | **Removed** | Lambda ENIs, NAT gateway and route table in each AZ | Failure test 1 |
 | 3 | Database connections during a burst | **Removed** | RDS Proxy pools connections; Lambda concurrency on queue workers is capped | Load test |
 | 4 | Database CPU at peak (burstable t4g instance) | **Accepted, monitored** | New alarms on `CPUCreditBalance` and `DatabaseConnections`. The load test peaked at 6.4% CPU with a stable credit balance, so no change is needed; db.m7g.large for exam months (+USD 387 a year) stays the fallback | Load test: [`../infra/load-test.md`](../infra/load-test.md) |
-| 5 | Lambda account concurrency limit | **Accepted, monitored** | Default 1,000 concurrent executions; the load test measured a peak of 13 (0 throttles); `Throttles` alarm | Failure test 2 |
-| 6 | Marking worker or a bad message | **Removed** | SQS retries, then a dead-letter queue and an alarm; marking is idempotent, so redrive is safe | Failure test 3 |
-| 7 | Accidental deletion or corruption of data | **Removed** | DynamoDB and RDS point-in-time recovery; AWS Backup; S3 versioning | Failure test 4 |
+| 5 | Lambda account concurrency limit | **Accepted, monitored** | Default 1,000 concurrent executions; the load test measured a peak of 13 (0 throttles); `Throttles` alarm (fired 55 s into the test) | Failure test 2: errors stopped < 10 s after the limit was removed |
+| 6 | Marking worker or a bad message | **Removed** | SQS retries, then a dead-letter queue and an alarm; marking is idempotent, so redrive is safe | Failure test 3: 0 submissions lost; backlog marked 40 s after restart; bad message in the DLQ, alarm fired |
+| 7 | Accidental deletion or corruption of data | **Removed** | DynamoDB and RDS point-in-time recovery; AWS Backup; S3 versioning | Failure test 4: deleted attempt restored with PITR in 8.3 min, identical to the original |
 | 8 | Single Region (Singapore) | **Accepted** | A Region-wide outage is rare and the brief only requires AZ resilience. Recovery is a Terraform redeploy to Mumbai plus restoring backups, which exceeds the 1-hour RTO; this is documented as a known gap | Not tested (cost) |
 | 9 | Cognito user pool | **Accepted** | Regional managed service with no cross-Region failover. Already signed-in students keep working for up to 60 minutes on their current token | — |
 | 10 | SES sending | **Accepted** | E-mails are queued in SQS and retried; a delay does not affect exams | Failure test 3 (same pattern) |
