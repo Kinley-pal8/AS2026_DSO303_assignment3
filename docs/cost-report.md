@@ -2,16 +2,16 @@
 
 **Verdict: feasible.** The optimised design costs an estimated **USD 4,239 a year, an average of USD 353 a month**. That is 35% of the USD 1,000 monthly budget, or **USD 0.53 per student per year**. It meets the peak load, the RPO and the RTO; the load test and failure tests in [`../infra/`](../infra) are how this is checked.
 
-- Prices are AWS public on-demand prices for **Asia Pacific (Singapore)**, read from the AWS Price List API on **19 November 2026** (publication dates 4–18 November 2026). Sources are listed in [`../evidence/price-sources.md`](../evidence/price-sources.md).
+- Prices are AWS public on-demand prices for **Asia Pacific (Singapore)**, read from the AWS Price List API on **19 November 2026** (publication dates 4-18 November 2026). Sources are listed in [`../evidence/price-sources.md`](../evidence/price-sources.md).
 - Every figure below is produced by [`../scripts/cost_model.py`](../scripts/cost_model.py). The AWS Pricing Calculator estimates for both load profiles are in [`../evidence/`](../evidence), and the links are in the [README](../README.md).
 
 ## 1. Workload assumptions
 
 | Item | Normal month (×10) | Exam month (×2) | Basis |
 | --- | --- | --- | --- |
-| Concurrent users | 300–500 (400 average) | 3,000 at peak | Brief |
+| Concurrent users | 300-500 (400 average) | 3,000 at peak | Brief |
 | API requests | 8.64 M | 18.64 M | 400 users × 12 h/day × 1 call/min; plus 40,000 exam attempts × 250 calls |
-| Exam attempts | — | 40,000 | 8,000 students × 5 exams, 2 h each |
+| Exam attempts | - | 40,000 | 8,000 students × 5 exams, 2 h each |
 | Autosave writes | ~2 M | 9.6 M extra | Every 30 s, 240 per attempt; a 4 KB answer item costs 4 write units |
 | Lambda | 512 MB arm64, 120 ms average | same | Deliberately cautious: the load test measured 12 ms (warm p95) for exam requests. Staff pages and reports run longer queries, so the model keeps 120 ms |
 | New uploads | 320 GB | 320 GB | 8,000 students × 4 assignments × 10 MB |
@@ -73,7 +73,7 @@ In an exam month, **DynamoDB** rises to fourth place (USD 38) because of the 9.6
 | --- | --- | --- | --- |
 | Cost, normal month | USD 8.82 | ~USD 72: 2 tasks × 0.5 vCPU / 1 GB, always on in 2 AZs | ~USD 60: 2 × t4g.small plus an ALB at about USD 25 |
 | Cost, exam month | USD 19.00 | ~USD 150 with scale-out | ~USD 120 with scale-out |
-| Performance at the peak | Scales per request in seconds; 10 starts/s needs ~2–15 concurrent executions | Scaling takes 1–3 min per task: too slow for a 5-minute spike unless pre-scaled | Instances take 3–5 min to boot; must be pre-warmed before exams |
+| Performance at the peak | Scales per request in seconds; 10 starts/s needs ~2-15 concurrent executions | Scaling takes 1-3 min per task: too slow for a 5-minute spike unless pre-scaled | Instances take 3-5 min to boot; must be pre-warmed before exams |
 | Resilience | Runs in both AZs by default | Tasks spread across AZs | Instances spread across AZs |
 | Effort | No servers to patch | Images and task definitions | AMIs, patching, scaling policies |
 
@@ -85,7 +85,7 @@ Lambda is about 8× cheaper here because the platform is idle most of the time, 
 | --- | --- | --- | --- |
 | Extra cost, exam month | USD 38 | USD 0 at first, but needs db.m7g.large in exam months: +USD 194/month | Min 0.5 ACU × 2 instances × USD 0.20 = USD 146/month baseline, scaling to ~8 ACU at peak |
 | Performance | Single-digit ms; no connection limit | 100 writes/s plus connections from every Lambda; CPU-bound on t4g | Good, but scaling up takes seconds and connections are still needed |
-| Resilience | 3 AZs, PITR, RPO of seconds | Multi-AZ, failover 60–120 s during which saves fail | Multi-AZ with a reader; faster failover (~30 s) |
+| Resilience | 3 AZs, PITR, RPO of seconds | Multi-AZ, failover 60-120 s during which saves fail | Multi-AZ with a reader; faster failover (~30 s) |
 | Effort | No capacity planning | Bigger instance and tuning | New engine, migration |
 
 ### 4.3 Private traffic: NAT gateways vs VPC interface endpoints
@@ -104,7 +104,7 @@ Interface endpoints cost the same and add more resources to manage, so NAT gatew
 | db.t4g.medium Multi-AZ | **1-yr RI, partial upfront (chosen)** | On-Demand | 1-yr RI, no upfront |
 | --- | --- | --- | --- |
 | Annual cost | USD 668 + 0.0762 × 8,760 = USD 1,335 | 0.203 × 8,760 = USD 1,778 | 0.1605 × 8,760 = USD 1,406 |
-| Saving | **USD 443 (25%)** | — | USD 372 (21%) |
+| Saving | **USD 443 (25%)** | - | USD 372 (21%) |
 | Risk | Locked to t4g.medium for a year | None | Same lock-in |
 
 Compute Savings Plans do not cover RDS. Lambda's spend (about USD 130 a year) is too small for a Savings Plan to matter.
@@ -114,8 +114,8 @@ Compute Savings Plans do not cover RDS. Lambda's spend (about USD 130 a year) is
 | Year-1 average | **Lifecycle, GIR at 90 days (chosen)** | Lifecycle, GIR at 180 days (Assignment 2) | S3 Intelligent-Tiering | Straight to Deep Archive |
 | --- | ---: | ---: | ---: | ---: |
 | USD per month | **21.89** | 27.52 | 22.25 (incl. USD 0.52 monitoring) | ~6 |
-| Years 2–5 | Deep Archive at USD 0.002/GB after 1 year | Same | Stays at USD 0.005/GB unless the asynchronous archive tiers are enabled | USD 0.002/GB |
-| Retrieval | Milliseconds until 1 year, then 12–48 h | Same | Milliseconds | 12–48 h, even for this week's work |
+| Years 2-5 | Deep Archive at USD 0.002/GB after 1 year | Same | Stays at USD 0.005/GB unless the asynchronous archive tiers are enabled | USD 0.002/GB |
+| Retrieval | Milliseconds until 1 year, then 12-48 h | Same | Milliseconds | 12-48 h, even for this week's work |
 
 Intelligent-Tiering beat the Assignment 2 rules. Retuning the rules to move files to Glacier Instant Retrieval at 90 days makes them slightly cheaper than Intelligent-Tiering in year 1, and much cheaper from year 2, because the rules also move files to Deep Archive. Deep Archive alone is cheapest but would stop tutors from opening recent submissions.
 
@@ -146,7 +146,7 @@ Not adopted:
 - **Dropping RDS Proxy (USD 315 a year).** The load test needed only 13 database connections at the brief's peak, so the Proxy is not needed for capacity at this scale. It is kept because it shortens database failovers and protects against connection exhaustion if traffic grows.
 - **Replacing NAT with interface endpoints.** It saves nothing (§4.3).
 
-**Added after the load test: provisioned concurrency during exam windows.** The load test found the only slow requests were API Lambda cold starts, at 1.1–1.5 s each ([`../infra/load-test.md`](../infra/load-test.md)). The fix is 15 pre-warmed environments of 512 MB, switched on only for exam sittings: 14 sittings of 2 h, plus 30 minutes of warm-up each, is 35 h per exam month. At USD 0.0000041593 per GB-second (arm64, Singapore), this costs **USD 3.93 per exam month, or USD 7.86 a year**. It would raise the optimised annual total from USD 4,239 to USD 4,247, still 35% of the budget. The Learner Lab denies it, so it was not tested there. The model leaves it out of the headline totals, so the totals stay comparable with the Pricing Calculator estimates.
+**Added after the load test: provisioned concurrency during exam windows.** The load test found the only slow requests were API Lambda cold starts, at 1.1-1.5 s each ([`../infra/load-test.md`](../infra/load-test.md)). The fix is 15 pre-warmed environments of 512 MB, switched on only for exam sittings: 14 sittings of 2 h, plus 30 minutes of warm-up each, is 35 h per exam month. At USD 0.0000041593 per GB-second (arm64, Singapore), this costs **USD 3.93 per exam month, or USD 7.86 a year**. It would raise the optimised annual total from USD 4,239 to USD 4,247, still 35% of the budget. The Learner Lab denies it, so it was not tested there. The model leaves it out of the headline totals, so the totals stay comparable with the Pricing Calculator estimates.
 
 ## 7. Feasibility verdict
 
@@ -154,7 +154,7 @@ Not adopted:
 | --- | --- | --- |
 | Within USD 1,000 a month (yearly average)? | **Yes**: USD 353, leaving USD 647 of headroom | §2 |
 | Still within budget if exam months need a bigger database? | **Yes**: moving to db.m7g.large Multi-AZ for the 2 exam months adds USD 387 a year (USD 386/month average) | 0.468 − 0.203 USD/h × 730 h × 2 |
-| Handles the peak (10 starts/s, 100 saves/s)? | **Yes, measured**: 0 errors in about 30,300 requests per run, start p95 55–94 ms, autosave p95 42–43 ms. RDS CPU peaked at 6.4% with 13 connections. The only slow requests were 13 Lambda cold starts per run, at 1.1–1.5 s each | [`../infra/load-test.md`](../infra/load-test.md) |
+| Handles the peak (10 starts/s, 100 saves/s)? | **Yes, measured**: 0 errors in about 30,300 requests per run, start p95 55-94 ms, autosave p95 42-43 ms. RDS CPU peaked at 6.4% with 13 connections. The only slow requests were 13 Lambda cold starts per run, at 1.1-1.5 s each | [`../infra/load-test.md`](../infra/load-test.md) |
 | RPO of 5 minutes? | **Yes, measured**: no data was lost in any of the four failure tests (a database failover, Lambda throttling, the marking worker down, and an accidental deletion restored with PITR) | [`../infra/failure-tests.md`](../infra/failure-tests.md) |
 | RTO of 1 hour? | **Yes, measured**: database failover ≤ 17 s, recovery from Lambda throttling < 10 s, marking backlog cleared 40 s after the worker restarted, and a deleted attempt restored with PITR in 8.3 min | [`../infra/failure-tests.md`](../infra/failure-tests.md) |
 | Survives the loss of an AZ? | **Yes**: every tier is in two AZs | [`../architecture/README.md`](../architecture/README.md) |

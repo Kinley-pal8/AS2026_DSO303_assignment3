@@ -16,7 +16,7 @@ flowchart TB
     cf["CloudFront + WAF<br/>/ → web bucket · /api/* → API<br/>NEW: /files/* → uploads bucket (signed URLs)"]
   end
 
-  subgraph REGION["Region ap-southeast-1 (Singapore) — ⚠ accepted SPOF: single Region"]
+  subgraph REGION["Region ap-southeast-1 (Singapore) - ⚠ accepted SPOF: single Region"]
     cognito["Cognito user pool<br/>⚠ regional, no failover (accepted)"]
     apigw["API Gateway HTTP API<br/>1,000 rps / 2,000 burst"]
     ddb[("DynamoDB attempts<br/>on-demand · PITR · 3 AZs")]
@@ -95,11 +95,11 @@ The diagram source is also in [`diagram.mmd`](diagram.mmd).
 | 6 | Marking worker or a bad message | **Removed** | SQS retries, then a dead-letter queue and an alarm; marking is idempotent, so redrive is safe | Failure test 3: 0 submissions lost; backlog marked 40 s after restart; bad message in the DLQ, alarm fired |
 | 7 | Accidental deletion or corruption of data | **Removed** | DynamoDB and RDS point-in-time recovery; AWS Backup; S3 versioning | Failure test 4: deleted attempt restored with PITR in 8.3 min, identical to the original |
 | 8 | Single Region (Singapore) | **Accepted** | A Region-wide outage is rare and the brief only requires AZ resilience. Recovery is a Terraform redeploy to Mumbai plus restoring backups, which exceeds the 1-hour RTO; this is documented as a known gap | Not tested (cost) |
-| 9 | Cognito user pool | **Accepted** | Regional managed service with no cross-Region failover. Already signed-in students keep working for up to 60 minutes on their current token | — |
+| 9 | Cognito user pool | **Accepted** | Regional managed service with no cross-Region failover. Already signed-in students keep working for up to 60 minutes on their current token | - |
 | 10 | SES sending | **Accepted** | E-mails are queued in SQS and retried; a delay does not affect exams | Failure test 3 (same pattern) |
-| 11 | Deployment pipeline | **Accepted** | Not on the runtime path; if GitHub is down, Terraform can run from a laptop | — |
-| 12 | One NAT gateway (Learner Lab only) | **Accepted in the lab only** | Saves lab credit; production keeps two (cost report §4.3) | — |
-| 13 | No CloudFront or WAF (Learner Lab only) | **Accepted in the lab only** | The lab denies `cloudfront:CreateDistribution`; API Gateway serves the app over HTTPS via a small `web` Lambda. Production keeps CloudFront + WAF | — |
+| 11 | Deployment pipeline | **Accepted** | Not on the runtime path; if GitHub is down, Terraform can run from a laptop | - |
+| 12 | One NAT gateway (Learner Lab only) | **Accepted in the lab only** | Saves lab credit; production keeps two (cost report §4.3) | - |
+| 13 | No CloudFront or WAF (Learner Lab only) | **Accepted in the lab only** | The lab denies `cloudfront:CreateDistribution`; API Gateway serves the app over HTTPS via a small `web` Lambda. Production keeps CloudFront + WAF | - |
 
 ## 3. Change log against Assignment 2
 
@@ -112,7 +112,7 @@ The diagram source is also in [`diagram.mmd`](diagram.mmd).
 | 5 | **Leaner logging**: 14-day retention (was 30), Lambda platform logs at WARN, API access logs only during tests | Logs were the fastest-growing operational cost at peak | −USD 96 a year |
 | 6 | **New alarms**: RDS `CPUCreditBalance` and `DatabaseConnections`, Lambda `Throttles` | Load test and failure analysis identified these as the first things to fail | Earlier warning |
 | 7 | **Load-test switch** `enable_load_test_auth` | Lets the load test sign in test students without the browser | Off in production |
-| 8 | **Provisioned concurrency on the API alias during exam windows** (15 × 512 MB; `api_provisioned_concurrency`), with the database connection opened during warm-up | The load test proved the only slow requests are Lambda cold starts (1.1–1.5 s) when the load steps up | +USD 7.86 a year; removes the cold starts at exam start |
-| 9 | Kept: 2 NAT gateways, RDS Proxy, WAF, DynamoDB on-demand | Cost report §4: each alternative was cheaper only by giving up resilience, or not cheaper at all | — |
+| 8 | **Provisioned concurrency on the API alias during exam windows** (15 × 512 MB; `api_provisioned_concurrency`), with the database connection opened during warm-up | The load test proved the only slow requests are Lambda cold starts (1.1-1.5 s) when the load steps up | +USD 7.86 a year; removes the cold starts at exam start |
+| 9 | Kept: 2 NAT gateways, RDS Proxy, WAF, DynamoDB on-demand | Cost report §4: each alternative was cheaper only by giving up resilience, or not cheaper at all | - |
 
 Changes 1, 2, 4, 5, 6, 7 and 8 are already in the Terraform (change 8 is switched on per exam window; the Learner Lab denies it) in [`../infra`](../infra). Change 3 is designed and costed but not yet implemented in code: it needs a CloudFront key group and a signing key, and it changes the download link format in `backend/api.py`. The alarm thresholds in change 6 are checked against the load-test results in [`../infra/load-test.md`](../infra/load-test.md).
