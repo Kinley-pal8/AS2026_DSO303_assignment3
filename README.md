@@ -31,7 +31,7 @@ The exports are in [`evidence/`](evidence). The inputs are in [docs/pricing-calc
 
 ## Demo video
 
-*Add the link: at most 5 minutes, in your own voice, showing one failure test and the load test.*
+Not required: the module tutor confirmed that no demo video is needed. The load test and failure tests are documented with measured results, CloudWatch evidence and screenshots in [infra/load-test.md](infra/load-test.md), [infra/failure-tests.md](infra/failure-tests.md) and [evidence/](evidence).
 
 ## Repository layout
 
