@@ -146,6 +146,19 @@ def test2():
     events = {"limit 2 set": on, "limit removed": off}
     failure_timeline.main("test2-throttle", t0, end, events)
     shutil.copy(os.path.join(EVIDENCE, "failure-test2-throttle-timeline.md"), KEEP)
+    graphs2(t0, end, on, off)
+    report(2, "Lambda throttling", {
+        "Fault window": f"{on:%H:%M:%S} to {off:%H:%M:%S} UTC ({(off - on).seconds} s)",
+        "Errors, recovery, alarm": "see evidence/failure-test2-throttle-timeline.md (10-second bins)",
+        "Background run": "evidence/failure-2-background.log",
+    }, {"get-function-concurrency during the fault": limit,
+        "alarm uniexam-prod-api-throttles": alarm_history(f"{P}-api-throttles", t0)})
+
+
+def graphs2(t0, end, on, off):
+    """Test 2 graphs; also callable later for a past window (CloudWatch keeps the metrics)."""
+    fn = f"{P}-api"
+    events = {"limit 2 set": on, "limit removed": off}
     api = {"ApiId": load_test.tf_outputs()["api_endpoint_direct"].split("//")[1].split(".")[0]}
     graph("failure-2-api.png", "Test 2: API requests and errors (per minute)",
           [["AWS/ApiGateway", "Count", "ApiId", api["ApiId"], "Stage", "$default", {"label": "requests"}],
@@ -155,12 +168,6 @@ def test2():
           [["AWS/Lambda", "Throttles", "FunctionName", fn, {"stat": "Sum", "label": "throttles"}],
            [".", "ConcurrentExecutions", ".", ".", {"stat": "Maximum", "label": "concurrent executions", "yAxis": "right"}]],
           t0, end, events)
-    report(2, "Lambda throttling", {
-        "Fault window": f"{on:%H:%M:%S} to {off:%H:%M:%S} UTC ({(off - on).seconds} s)",
-        "Errors, recovery, alarm": "see evidence/failure-test2-throttle-timeline.md (10-second bins)",
-        "Background run": "evidence/failure-2-background.log",
-    }, {"get-function-concurrency during the fault": limit,
-        "alarm uniexam-prod-api-throttles": alarm_history(f"{P}-api-throttles", t0)})
 
 
 # --------------------------------------------------------------------------- test 3
@@ -308,6 +315,9 @@ def test4():
 
 if __name__ == "__main__":
     tests = {"test2": test2, "test3": test3, "test4": test4}
-    if len(sys.argv) != 2 or sys.argv[1] not in tests:
+    if len(sys.argv) == 6 and sys.argv[1] == "graphs2":  # graphs2 START END LIMIT_ON LIMIT_OFF (UTC)
+        graphs2(*(failure_timeline.utc(a) for a in sys.argv[2:]))
+    elif len(sys.argv) == 2 and sys.argv[1] in tests:
+        tests[sys.argv[1]]()
+    else:
         raise SystemExit(__doc__)
-    tests[sys.argv[1]]()
