@@ -43,4 +43,4 @@ The rubric needs both profiles entered in the official calculator, with exports 
 | **Data transfer** | Inter-AZ (EC2 → EC2 same Region) | 30 GB | 60 GB |
 | **Amazon Cognito** | User pool Essentials, MAU | 8,400 | 8,400 |
 
-For the **optimisation evidence**, duplicate the normal-month estimate as `UniExam – baseline (Assignment 2)` with these changes: RDS **On-Demand** instead of Reserved; S3 → **remove** the CloudFront downloads and add **480 GB data transfer out from S3 to the internet**; CloudWatch Logs **15 GB** ingested with **15 GB** stored. The difference between the two estimates is the saving per month.
+For the **optimisation evidence**, duplicate the normal-month estimate as `UniExam – baseline (Assignment 2)` with these changes: RDS **On-Demand** instead of Reserved; S3 → **remove** the CloudFront downloads and add **480 GB data transfer out from S3 to the internet**; S3 tiers for the 180-day Glacier rule: **Standard-IA 1,200 GB and Glacier Instant Retrieval 560 GB** (swapped); CloudWatch Logs **15 GB** ingested with **15 GB** stored. The difference between the two estimates is the saving per month.

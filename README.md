@@ -46,7 +46,10 @@ infra/load-test.md              load-test plan, CloudWatch evidence, bottleneck,
 infra/*.tf                      Terraform for the whole platform (Singapore by default)
 scripts/cost_model.py           reproduces every number in the cost report
 scripts/load_test.py            exam-peak load generator (start storm + autosave)
+scripts/cloudwatch_summary.py   CloudWatch metrics, cold starts and slow requests for a load-test run
 scripts/simulate-az-failover.sh failure test 1
+scripts/failure_tests.py        failure tests 2-4: cause the fault, measure RTO/RPO, render CloudWatch graphs
+scripts/failure_timeline.py     errors per 10 seconds from the API access log, throttles and alarm history
 evidence/                       calculator exports, price sources, latency, load-test and failure-test results
 backend/, frontend/             application code (from Assignment 2)
 ```
@@ -71,10 +74,22 @@ terraform init -backend-config="bucket=uniexam-tfstate-$ACCOUNT" -backend-config
 terraform apply -var-file=learner-lab.tfvars -var="initial_admin_email=YOUR_EMAIL"
 ```
 
-Then follow [infra/load-test.md](infra/load-test.md) and [infra/failure-tests.md](infra/failure-tests.md).
+Then follow [infra/load-test.md](infra/load-test.md) and [infra/failure-tests.md](infra/failure-tests.md). Run from the repository root:
+
+```bash
+python3 scripts/load_test.py setup --students 300
+python3 scripts/load_test.py run --label run1-t4g-micro
+python3 scripts/cloudwatch_summary.py run1-t4g-micro
+python3 scripts/failure_tests.py test2     # then test3, test4
+```
+
+A Lambda in a VPC goes *Inactive* after about 14 days without invocations. If the API returns HTTP 500 after a long pause, invoke each function once and wait until its state is `Active` (failure test 3 describes this).
 
 ## Tear down
 
 ```bash
+./scripts/build.sh            # Terraform reads the Lambda package even when destroying
 cd infra && terraform destroy -var-file=learner-lab.tfvars
 ```
+
+The Learner Lab deployment was destroyed on 4 December 2026 (110 resources) after the load and failure tests; the measured results and evidence are in this repository.
