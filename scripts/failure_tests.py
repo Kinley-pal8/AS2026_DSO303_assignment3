@@ -35,6 +35,10 @@ KEEP = os.path.expanduser("~/a3-evidence")
 P = "uniexam-prod"
 lam, sqs, ddb, cw = (boto3.client(s) for s in ("lambda", "sqs", "dynamodb", "cloudwatch"))
 log_lines = []
+if os.path.isfile(KEEP):  # an older version of this script could leave a file here
+    os.replace(KEEP, KEEP + ".old")
+os.makedirs(KEEP, exist_ok=True)
+os.makedirs(EVIDENCE, exist_ok=True)
 
 
 def now():
@@ -131,7 +135,8 @@ def test2():
     time.sleep(180)
     off = now()
     lam.delete_function_concurrency(FunctionName=fn)
-    note(f"RECOVER: limit removed -> {lam.get_function_concurrency(FunctionName=fn) or 'no reserved concurrency'}")
+    left = lam.get_function_concurrency(FunctionName=fn).get("ReservedConcurrentExecutions")
+    note(f"RECOVER: limit removed -> reserved concurrency now {left or 'none'}")
     bg.wait()
     bg_log.close()
     shutil.copy(os.path.join(EVIDENCE, "failure-2-background.log"), KEEP)

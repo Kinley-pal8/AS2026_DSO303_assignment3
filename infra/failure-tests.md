@@ -36,7 +36,7 @@ Record the measured values in each "Result" row and save the output and screensh
 | **Measure** | Error rate and p95 latency in the background run during the throttle window; the `Throttles` metric; time from removing the limit until errors stop (**RTO**), read from the 10-second timeline written by `scripts/failure_timeline.py`. **RPO:** the oldest unsaved answer is at most the throttle duration plus 30 s, and the copy in `localStorage` covers it. |
 | **Pass if** | Recovery under 1 minute after the limit is removed; the alarm fired; no data lost once retries succeed. |
 | **Fix** | A `Throttles` alarm (added in A3); request a higher account concurrency quota before exam week; reserve concurrency for `api` so background workers cannot starve it. |
-| **Result** | Errors during throttle: ___ % · Alarm fired: yes/no · Recovery: ___ s |
+| **Result (measured 4 Dec 2026)** | The limit of 2 was set at 16:58:41 and removed at 17:01:42 UTC, while 300 students autosaved at about 100 requests per second. **During the fault, 36–40% of requests got HTTP 503**, and the other 60% were still served by the 2 allowed environments. Lambda recorded 655, 2,249, 2,305 and 1,647 throttles per minute. **The `api-throttles` alarm fired at 16:59:36**, 55 s after the fault started, and returned to OK at 17:03:36. **RTO: under 10 s.** The last errors are in the 17:01:40 bin, and every bin after the limit was removed is 0%. **RPO: no answers lost.** Each autosave sends the student's full answer set, so the first successful save after the fault stores everything the failed ones carried. The longest window in which the server lacked a student's latest answers was the 3-minute fault, within the 5-minute RPO, and the browser keeps them in `localStorage` meanwhile. Overall, 6,856 of 47,499 requests failed (14.4%). Evidence: [`../evidence/failure-test2-throttle-timeline.md`](../evidence/failure-test2-throttle-timeline.md), [`../evidence/failure-2-api.png`](../evidence/failure-2-api.png), [`../evidence/failure-2-lambda.png`](../evidence/failure-2-lambda.png) |
 
 ## Test 3: Marking pipeline failure (bad message and worker down)
 
@@ -71,6 +71,6 @@ Delete the restored table afterwards: `aws dynamodb delete-table --table-name un
 | Test | Expected RTO | Expected RPO | Measured RTO | Measured RPO | Meets target? |
 | --- | --- | --- | --- | --- | --- |
 | 1 AZ / DB failover | 1–2 min | 0 (synchronous standby) | **≤ 17 s** | **0** | **Yes** |
-| 2 Lambda throttling | < 1 min after the limit is removed | 0 (browser retries) | | | |
+| 2 Lambda throttling | < 1 min after the limit is removed | 0 (browser retries) | **< 10 s** | **0 lost** (server behind by at most the 3-min fault) | **Yes** |
 | 3 Marking failure | Minutes (queue drain) | 0 (durable queue + DLQ) | | | |
 | 4 Accidental deletion | 10–30 min (PITR restore) | Seconds | | | |
