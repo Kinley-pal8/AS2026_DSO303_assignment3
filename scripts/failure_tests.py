@@ -187,7 +187,8 @@ def test3(k=50):
     lam.update_event_source_mapping(UUID=esm["UUID"], Enabled=False)
     while lam.get_event_source_mapping(UUID=esm["UUID"])["State"] != "Disabled":
         time.sleep(3)
-    note("FAULT (a): marking worker stopped (queue trigger disabled)")
+    time.sleep(60)  # pollers already running finish their batches after the state says Disabled
+    note("FAULT (a): marking worker stopped (queue trigger disabled, 60 s for running pollers to stop)")
     ok = sum(load_test.call(base, "POST", f"/api/exams/{exam}/submit", t)[0] == 200 for t in toks)
     note(f"{ok}/{k} submits returned 200 while the worker was down")
     url, _, _ = queue(f"{P}-marking")
@@ -212,18 +213,16 @@ def test3(k=50):
          if drained else "NOT all submissions marked within 15 minutes")
 
     note("waiting for the malformed message to reach the dead-letter queue (5 receives x 180 s)")
-    dlq_at = None
-    while time.time() - up.timestamp() < 1500:
-        _, d, _ = queue(f"{P}-marking-dlq")
-        if d >= 1:
-            dlq_at = now()
-            break
+    dlq_at, peek = None, []
+    dlq_url = queue(f"{P}-marking-dlq")[0]
+    while time.time() - up.timestamp() < 1500 and not dlq_at:
+        for m in sqs.receive_message(QueueUrl=dlq_url, MaxNumberOfMessages=10, VisibilityTimeout=2,
+                                     AttributeNames=["ApproximateReceiveCount"]).get("Messages", []):
+            if m["MessageId"] == bad["MessageId"]:  # a redriven message keeps its MessageId
+                dlq_at, peek = now(), [m]
         time.sleep(15)
     note(f"malformed message in the DLQ at {dlq_at:%H:%M:%S}" if dlq_at else "no message in the DLQ after 25 minutes")
     time.sleep(90)  # let the DLQ alarm evaluate
-    dlq_url, dlq_n, _ = queue(f"{P}-marking-dlq")
-    peek = sqs.receive_message(QueueUrl=dlq_url, MaxNumberOfMessages=1, VisibilityTimeout=5,
-                               AttributeNames=["ApproximateReceiveCount"]).get("Messages", [])
     final = results_count(base, tutor, exam)
     end = now()
     events = {"worker stopped": down, "worker started": up}
@@ -313,10 +312,39 @@ def test4():
         "item after copy-back": back})
 
 
+def graphs3(start, end, events):
+    """Test 3 graphs and alarm history for any past window (e.g. covering several runs)."""
+    fn = f"{P}-marker"
+    graph("failure-3-queues.png", "Test 3: marking queue and dead-letter queue (messages visible)",
+          [["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", f"{P}-marking", {"label": "marking queue"}],
+           [".", ".", ".", f"{P}-marking-dlq", {"label": "dead-letter queue", "yAxis": "right"}]],
+          start, end, events, stat="Maximum")
+    graph("failure-3-marker.png", "Test 3: marker Lambda invocations and errors",
+          [["AWS/Lambda", "Invocations", "FunctionName", fn, {"label": "invocations"}],
+           [".", "Errors", ".", ".", {"label": "errors"}]], start, end, events)
+    lines = [f"# Failure test 3: CloudWatch history {start:%Y-%m-%d %H:%M} to {end:%H:%M} UTC", ""]
+    for alarm in (f"{P}-marking-dlq-not-empty", f"{P}-marking-backlog"):
+        lines += [f"## Alarm `{alarm}`", ""] + [f"- {h}" for h in alarm_history(alarm, start)] + [""]
+    sent = cw.get_metric_statistics(Namespace="AWS/SQS", MetricName="NumberOfMessagesSent",
+                                    Dimensions=[{"Name": "QueueName", "Value": f"{P}-marking"}],
+                                    StartTime=end - dt.timedelta(days=16), EndTime=end, Period=86400, Statistics=["Sum"])
+    lines += [f"## Messages sent to `{P}-marking` per day (last 16 days)", "", "| Day (UTC) | Messages |", "| --- | ---: |"]
+    lines += [f"| {d['Timestamp']:%Y-%m-%d} | {d['Sum']:.0f} |" for d in sorted(sent["Datapoints"], key=lambda d: d["Timestamp"])]
+    _, vis, inflight = queue(f"{P}-marking")
+    _, dlq, _ = queue(f"{P}-marking-dlq")
+    lines += ["", f"Now ({now():%H:%M:%S} UTC): marking queue {vis} visible + {inflight} in flight; dead-letter queue {dlq}."]
+    text = "\n".join(lines) + "\n"
+    save("failure-3-history.md", text)
+    print(text)
+
+
 if __name__ == "__main__":
     tests = {"test2": test2, "test3": test3, "test4": test4}
     if len(sys.argv) == 6 and sys.argv[1] == "graphs2":  # graphs2 START END LIMIT_ON LIMIT_OFF (UTC)
         graphs2(*(failure_timeline.utc(a) for a in sys.argv[2:]))
+    elif len(sys.argv) >= 4 and sys.argv[1] == "graphs3":  # graphs3 START END [label=TIME ...] (UTC)
+        graphs3(failure_timeline.utc(sys.argv[2]), failure_timeline.utc(sys.argv[3]),
+                {k: failure_timeline.utc(v) for k, v in (a.split("=", 1) for a in sys.argv[4:])})
     elif len(sys.argv) == 2 and sys.argv[1] in tests:
         tests[sys.argv[1]]()
     else:

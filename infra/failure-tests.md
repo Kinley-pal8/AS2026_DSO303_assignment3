@@ -60,7 +60,7 @@ Record the measured values in each "Result" row and save the output and screensh
 | **Measure** | **RTO:** time from starting the restore to the table being ACTIVE, plus copying the item back. **RPO:** PITR restores to any second in the last 35 days, so data loss is only what was written between T and the deletion. |
 | **Pass if** | Restore plus copy-back takes under 1 hour; the restored item has the answers saved before T. |
 | **Fix** | Already designed: PITR on DynamoDB and RDS, plus AWS Backup. Also: deny `dynamodb:DeleteItem` and `DeleteTable` to humans in production through IAM, and turn on table deletion protection. |
-| **Result** | Restore time: ___ min · Data recovered: yes/no · RPO achieved: ___ s |
+| **Result (measured 4 Dec 2026)** | Point-in-time recovery was confirmed ENABLED on `uniexam-prod-attempts`. A student saved answers, and **the attempt was deleted at 17:52:37 UTC** (restore point 17:52:32). The item was confirmed gone from the live table. PITR can only restore to a time older than its latest restorable time, which runs about 5 minutes behind, so **the restore could start 301 s later** (17:57:38). **The restored table was ACTIVE after 200 s** (3.3 min). The item was copied back, and was **identical to the item before deletion**. The student's next autosave returned HTTP 200, and the temporary table was deleted. **RTO: 8.3 min** from deletion to the data back in the live table (5 min waiting for PITR, 3.3 min restoring, then a 1-second copy), far inside 1 hour. **RPO: 0 s for this attempt.** In general, only writes made between the chosen restore point and the deletion would need replaying (5 s here). Evidence: [`../evidence/failure-4-result.md`](../evidence/failure-4-result.md) |
 
 Delete the restored table afterwards: `aws dynamodb delete-table --table-name uniexam-prod-attempts-restored`.
 
@@ -73,4 +73,4 @@ Delete the restored table afterwards: `aws dynamodb delete-table --table-name un
 | 1 AZ / DB failover | 1–2 min | 0 (synchronous standby) | **≤ 17 s** | **0** | **Yes** |
 | 2 Lambda throttling | < 1 min after the limit is removed | 0 (browser retries) | **< 10 s** | **0 lost** (server behind by at most the 3-min fault) | **Yes** |
 | 3 Marking failure | Minutes (queue drain) | 0 (durable queue + DLQ) | | | |
-| 4 Accidental deletion | 10–30 min (PITR restore) | Seconds | | | |
+| 4 Accidental deletion | 10–30 min (PITR restore) | Seconds | **8.3 min** | **0 s** (restore point 5 s before the deletion) | **Yes** |
